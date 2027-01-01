@@ -1,95 +1,60 @@
-# Virtual Network Peering and Private Connectivity
+# Connecting Two Azure Virtual Networks with Virtual Network Peering
 
-Documentation covering the deployment of two isolated virtual networks, provisioning of compute resources, establishment of bidirectional virtual network peering, and validation of private routing via RDP and ICMP protocols in the West Europe region.
+## Objective
 
----
+Create two isolated virtual networks with a Windows virtual machine in each, connect them with virtual network peering, and validate private connectivity between the virtual machines.
 
-## 1. Architecture & Provisioned Resources
+## Resources Created
 
-### Core Infrastructure Topology
+- Virtual network `net1` in West Europe with address space `10.1.0.0/16` and subnet `subneta` (`10.1.0.0/24`)
+- Virtual network `net2` in West Europe with address space `10.2.0.0/16` and subnet `subnetb` (`10.2.0.0/24`)
+- Windows virtual machine `vm1`, Standard B2s, private IP address `10.1.0.4`
+- Windows virtual machine `vm2`, Standard B2s, private IP address `10.2.0.4`
+- Virtual network peering `net1-net2`
+- Public IP addresses `vm1-ip` and `vm2-ip`, network interfaces `vm1359` and `vm2387`, and network security groups `vm1-nsg` and `vm2-nsg`
 
-| Resource Type | Resource Name | Network Configuration | Region |
-| :--- | :--- | :--- | :--- |
-| **Virtual Network 1** | `net1` | Address Space: `10.1.0.0/16` <br> Subnet: `subneta` (`10.1.0.0/24`) | West Europe |
-| **Virtual Network 2** | `net2` | Address Space: `10.2.0.0/16` <br> Subnet: `subnetb` (`10.2.0.0/24`) | West Europe |
-| **Virtual Machine 1** | `vm1` | Private IP: `10.1.0.4` <br> Compute: Standard B2s, Windows Server 2016 | West Europe |
-| **Virtual Machine 2** | `vm2` | Private IP: `10.2.0.4` <br> Compute: Standard B2s, Windows Server 2016 | West Europe |
-| **Network Peering** | `net1-net2` | Bidirectional Sync, Connected State | West Europe |
+![Resource group resources](images/01-resource-group-resources.png)
 
----
+## Implementation
 
-### Provisioned Environment Validation
+### 1. Create the virtual networks
 
-![Resource Group Inventory](resources.png)
+Created `net1` and `net2` with non-overlapping address spaces, each with one subnet and Azure provided DNS.
 
-*Resource group inventory confirming the deployment of both virtual networks, virtual machines, and associated networking interfaces.*
+![Virtual network net1](images/02-virtual-network-net1.png)
 
----
+![Virtual network net2](images/03-virtual-network-net2.png)
 
-## 2. Step-by-Step Implementation
+### 2. Deploy the virtual machines
 
-### Step 1: Provision Isolated Virtual Networks
+Deployed `vm1` into `net1/subneta` with private IP address `10.1.0.4` and `vm2` into `net2/subnetb` with private IP address `10.2.0.4`. Both virtual machines run Windows on Standard B2s.
 
-Configured two independent virtual networks with distinct, non-overlapping address spaces to simulate isolated environments prior to peering.
+![Virtual machine vm1](images/04-virtual-machine-vm1.png)
 
-* **Primary VNet (`net1`):** Configured with `10.1.0.0/16` address space and a dedicated subnet (`subneta`).
-* **Secondary VNet (`net2`):** Configured with `10.2.0.0/16` address space and a dedicated subnet (`subnetb`).
+![Virtual machine vm2](images/05-virtual-machine-vm2.png)
 
-![Virtual Network 1 Configuration](vnetwork1.png)
+### 3. Create the virtual network peering
 
-*Reviewing the address space and subnet configurations for net1.*
+Created the peering `net1-net2` from `net1` to `net2`. The peering showed a Fully Synchronized sync status and a Connected peering state.
 
-![Virtual Network 2 Configuration](vnetwork2.png)
+![Virtual network peering](images/06-virtual-network-peering.png)
 
-*Reviewing the address space and subnet configurations for net2.*
+### 4. Allow ICMP in Windows Firewall
 
----
+Connected to `vm1` with Remote Desktop and added a Windows Defender Firewall rule with PowerShell to allow inbound ICMPv4 traffic.
 
-### Step 2: Deploy Compute Resources
+![Allow ICMP firewall rule](images/07-allow-icmp-firewall-rule.png)
 
-Deployed a Windows Server 2016 virtual machine into each respective virtual network, ensuring they acquired dynamic private IP addresses from their local subnets.
+## Validation
 
-* **`vm1`:** Successfully allocated `10.1.0.4` within `net1`.
-* **`vm2`:** Successfully allocated `10.2.0.4` within `net2`.
+From the Remote Desktop session on `vm1`, connected to `vm2` at its private IP address `10.2.0.4`. The nested Remote Desktop session opened successfully, confirming private connectivity across the peered virtual networks.
 
-![Virtual Machine 1 Deployment](vm1.png)
+![Connect to vm2 private IP](images/08-connect-to-vm2-private-ip.png)
 
-*Validating the network interface, private IP allocation, and running status of vm1.*
+## Key Learnings
 
-![Virtual Machine 2 Deployment](vm2.png)
-
-*Validating the network interface, private IP allocation, and running status of vm2.*
-
----
-
-### Step 3: Establish Virtual Network Peering
-
-Created a bidirectional virtual network peering link between `net1` and `net2` to enable seamless internal traffic routing using the Microsoft backbone infrastructure.
-
-* **Peering Link:** `net1-net2`
-* **Peering State:** Connected
-* **Sync Status:** Fully Synchronized
-
-![Virtual Network Peering](peering-networks.png)
-
-*Confirming the successful synchronization and active connection state of the VNet peering link.*
-
----
-
-### Step 4: Configure OS-Level Firewall for ICMP
-
-Accessed `vm1` via Remote Desktop and configured the Windows Defender Firewall to allow inbound ICMPv4 traffic, enabling ping responses for connectivity validation across the peered networks. The configuration was applied utilizing the native PowerShell `New-NetFirewallRule` command.
-
-![Allow ICMP Firewall Rule](allow-icmp-rule.png)
-
-*Executing the firewall modification within the vm1 PowerShell environment to permit inbound ICMP requests.*
-
----
-
-### Step 5: Validate Private Connectivity
-
-Verified the peering routing table by initiating a nested Remote Desktop session from `vm1` directly to the private IP address of `vm2` (`10.2.0.4`), confirming that traffic successfully traversed the peered boundary without traversing the public internet.
-
-![Private Connectivity Validation](connection-vm2.png)
-
-*Successful nested RDP connection from vm1 to vm2 utilizing the internal 10.2.0.4 address.*
+- Planning non-overlapping virtual network address spaces for peering
+- Deploying virtual machines into separate virtual networks
+- Creating virtual network peering and checking sync and connection state
+- Windows Defender Firewall rules for ICMP traffic
+- Validating private connectivity with Remote Desktop over private IP addresses
